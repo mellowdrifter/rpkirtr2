@@ -138,10 +138,11 @@ type rpkirtrCollector struct {
 	roasTotal          *prometheus.Desc
 	aspasTotal         *prometheus.Desc
 	clientsConnected   *prometheus.Desc
-	serialNumber       *prometheus.Desc
-	lastUpdateTS       *prometheus.Desc
-	upstreamUp         *prometheus.Desc
-	upstreamLastFetch  *prometheus.Desc
+	serialNumber      *prometheus.Desc
+	lastUpdateTS      *prometheus.Desc
+	lastRefreshTS     *prometheus.Desc
+	upstreamUp        *prometheus.Desc
+	upstreamLastFetch *prometheus.Desc
 }
 
 func newRPKIRTRCollector(srv *Server) *rpkirtrCollector {
@@ -169,7 +170,12 @@ func newRPKIRTRCollector(srv *Server) *rpkirtrCollector {
 		),
 		lastUpdateTS: prometheus.NewDesc(
 			"rpkirtr_last_update_timestamp_seconds",
-			"Unix timestamp of the last cache update.",
+			"Unix timestamp of the last cache diff update.",
+			nil, nil,
+		),
+		lastRefreshTS: prometheus.NewDesc(
+			"rpkirtr_last_refresh_timestamp_seconds",
+			"Unix timestamp of the last successful upstream cache refresh (even when no diffs occurred).",
 			nil, nil,
 		),
 		upstreamUp: prometheus.NewDesc(
@@ -191,6 +197,7 @@ func (c *rpkirtrCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.clientsConnected
 	ch <- c.serialNumber
 	ch <- c.lastUpdateTS
+	ch <- c.lastRefreshTS
 	ch <- c.upstreamUp
 	ch <- c.upstreamLastFetch
 }
@@ -206,12 +213,17 @@ func (c *rpkirtrCollector) Collect(ch chan<- prometheus.Metric) {
 	if !state.lastUpdate.IsZero() {
 		lastUpdate = float64(state.lastUpdate.Unix())
 	}
+	var lastRefresh float64
+	if !state.lastRefresh.IsZero() {
+		lastRefresh = float64(state.lastRefresh.Unix())
+	}
 
 	ch <- prometheus.MustNewConstMetric(c.roasTotal, prometheus.GaugeValue, float64(len(state.roas)))
 	ch <- prometheus.MustNewConstMetric(c.aspasTotal, prometheus.GaugeValue, float64(len(state.aspas)))
 	ch <- prometheus.MustNewConstMetric(c.clientsConnected, prometheus.GaugeValue, clientCount)
 	ch <- prometheus.MustNewConstMetric(c.serialNumber, prometheus.GaugeValue, float64(state.serial))
 	ch <- prometheus.MustNewConstMetric(c.lastUpdateTS, prometheus.GaugeValue, lastUpdate)
+	ch <- prometheus.MustNewConstMetric(c.lastRefreshTS, prometheus.GaugeValue, lastRefresh)
 
 	c.srv.upstreamsMu.RLock()
 	for url, st := range c.srv.upstreams {

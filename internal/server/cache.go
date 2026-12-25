@@ -14,9 +14,10 @@ type cache struct {
 	roas       []ROA
 	aspas      []ASPA
 	history    []diffRecord
-	serial     uint32
-	session    uint16
-	lastUpdate time.Time
+	serial      uint32
+	session     uint16
+	lastUpdate  time.Time
+	lastRefresh time.Time
 }
 
 type diffRecord struct {
@@ -37,8 +38,10 @@ func newCache() *cache {
 }
 
 func (c *cache) replaceRoas(roas []ROA) {
+	now := time.Now()
 	c.roas = roas
-	c.lastUpdate = time.Now()
+	c.lastUpdate = now
+	c.lastRefresh = now
 }
 
 func (c *cache) replaceAspas(aspas []ASPA) {
@@ -142,22 +145,24 @@ func (c *cache) getDiffsFrom(serial uint32) ([]ROA, []ROA, []ASPA, []ASPA, bool)
 }
 
 type cacheState struct {
-	serial     uint32
-	session    uint16
-	roas       []ROA
-	aspas      []ASPA
-	lastUpdate time.Time
+	serial      uint32
+	session     uint16
+	roas        []ROA
+	aspas       []ASPA
+	lastUpdate  time.Time
+	lastRefresh time.Time
 }
 
 func (c *cache) getState() cacheState {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return cacheState{
-		serial:     c.serial,
-		session:    c.session,
-		roas:       c.roas,
-		aspas:      c.aspas,
-		lastUpdate: c.lastUpdate,
+		serial:      c.serial,
+		session:     c.session,
+		roas:        c.roas,
+		aspas:       c.aspas,
+		lastUpdate:  c.lastUpdate,
+		lastRefresh: c.lastRefresh,
 	}
 }
 
@@ -210,10 +215,12 @@ func (s *Server) updateCache(newROAs []ROA, newASPAs []ASPA) {
 
 	hasDiff := len(roaDiff.addRoa) > 0 || len(roaDiff.delRoa) > 0 || len(aspaDiff.addAspa) > 0 || len(aspaDiff.delAspa) > 0
 
+	now := time.Now()
+	s.cache.lastRefresh = now
 	if hasDiff {
 		s.cache.updateDiffs(newROAs, roaDiff.addRoa, roaDiff.delRoa, newASPAs, aspaDiff.addAspa, aspaDiff.delAspa)
 		s.cache.incrementSerial()
-		s.cache.lastUpdate = time.Now()
+		s.cache.lastUpdate = now
 	}
 	s.unlock()
 

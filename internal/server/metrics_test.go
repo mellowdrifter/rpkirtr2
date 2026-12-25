@@ -67,3 +67,50 @@ func TestRpkirtrMetricsEndpoint(t *testing.T) {
 		}
 	}
 }
+
+func TestRpkirtrMetricsLastRefreshAdvancesWithoutDiff(t *testing.T) {
+	srv := New(&config.Config{}, logging.New("error"))
+	srv.LoadROAs([]ROA{{ASN: 64533}})
+
+	oldTime := time.Now().Add(-2 * time.Hour).Truncate(time.Second)
+	srv.lock()
+	srv.cache.lastUpdate = oldTime
+	srv.cache.lastRefresh = oldTime
+	srv.unlock()
+
+	srv.UpdateROAs([]ROA{{ASN: 64533}}) // identical ROAs -> hasDiff == false
+
+	state := srv.cache.getState()
+	if !state.lastRefresh.After(oldTime) {
+		t.Fatalf("expected lastRefresh to advance past %v, got %v", oldTime, state.lastRefresh)
+	}
+	if !state.lastUpdate.Equal(oldTime) {
+		t.Fatalf("expected lastUpdate to stay %v on no-diff refresh, got %v", oldTime, state.lastUpdate)
+	}
+	if state.serial != 1 {
+		t.Fatalf("expected serial to remain 1 on no-diff refresh, got %d", state.serial)
+	}
+
+	ms, err := newMetricsServer("127.0.0.1:0", srv)
+	if err != nil {
+		t.Fatalf("newMetricsServer: %v", err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = ms.shutdown(ctx)
+	}()
+
+	resp, err := http.Get("http://" + ms.listener.Addr().String() + "/metrics")
+	if err != nil {
+		t.Fatalf("GET /metrics: %v", err)
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read /metrics body: %v", err)
+	}
+	if !strings.Contains(string(b), "rpkirtr_last_refresh_timestamp_seconds") {
+		t.Errorf("expected /metrics to contain rpkirtr_last_refresh_timestamp_seconds")
+	}
+}
