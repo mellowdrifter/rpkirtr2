@@ -38,6 +38,7 @@ func newCache() *cache {
 
 func (c *cache) replaceRoas(roas []ROA) {
 	c.roas = roas
+	c.lastUpdate = time.Now()
 }
 
 func (c *cache) replaceAspas(aspas []ASPA) {

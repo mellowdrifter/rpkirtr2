@@ -37,8 +37,9 @@ type Server struct {
 	stopOnce     sync.Once
 	stopErr      error
 	grpcServer   *grpc.Server
+	metricsSrv   *metricsServer
 
-	stateMu   sync.Mutex
+	stateMu     sync.Mutex
 	upstreamsMu sync.RWMutex
 	upstreams   map[string]*UpstreamStatus
 
@@ -121,6 +122,8 @@ func (s *Server) Start() error {
 			s.logger.Errorf("gRPC server error: %v", err)
 		}
 	}()
+
+	s.startMetricsServer()
 
 	return s.ServeListener(l)
 }
@@ -206,6 +209,11 @@ func (s *Server) Stop(timeout time.Duration) error {
 		if s.grpcServer != nil {
 			s.logger.Info("Stopping gRPC server...")
 			s.grpcServer.GracefulStop()
+		}
+		if s.metricsSrv != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			_ = s.metricsSrv.shutdown(ctx)
+			cancel()
 		}
 
 		// Close all client connections

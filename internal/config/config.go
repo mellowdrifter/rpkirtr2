@@ -18,6 +18,7 @@ var (
 type Config struct {
 	ListenAddr      string   `yaml:"listen_addr"`      // e.g. ":8282"
 	GRPCAddr        string   `yaml:"grpc_addr"`        // e.g. ":50051"
+	MetricsAddr     string   `yaml:"metrics_addr"`     // e.g. ":9104" ("off" to disable)
 	LogLevel        string   `yaml:"log_level"`        // "info", "debug", etc.
 	RPKIURLs        []string `yaml:"rpki_urls"`        // URLs to fetch RPKI data from, e.g. ["http://rpki.example.com/roa.json"]
 	ASPAURLs        []string `yaml:"aspa_urls"`        // URLs to fetch ASPA data from, e.g. ["http://rpki.example.com/aspa.json"]
@@ -56,6 +57,7 @@ func LoadWithArgs(fs *flag.FlagSet, args []string) (*Config, error) {
 	cfg := &Config{
 		ListenAddr:      ":8282",
 		GRPCAddr:        ":50051",
+		MetricsAddr:     ":9104",
 		LogLevel:        "info",
 		RefreshInterval: DefaultRefreshInterval,
 	}
@@ -64,6 +66,7 @@ func LoadWithArgs(fs *flag.FlagSet, args []string) (*Config, error) {
 	configFile := fs.String("config", "", "Path to YAML configuration file")
 	listen := fs.String("listen", cfg.ListenAddr, "Address to listen on (e.g. :8282)")
 	grpcAddr := fs.String("grpc-listen", cfg.GRPCAddr, "gRPC Stats address to listen on (e.g. :50051)")
+	metricsAddr := fs.String("metrics-listen", cfg.MetricsAddr, "Prometheus metrics address to listen on (\"off\" to disable)")
 	loglevel := fs.String("loglevel", cfg.LogLevel, "Log level (debug, info, warn, error)")
 	refresh := fs.Uint("refresh", uint(cfg.RefreshInterval), "How often to fetch new data (seconds)")
 	fs.Var(&urls, "rpki-url", "RPKI JSON URL (can be specified multiple times)")
@@ -108,7 +111,7 @@ func LoadWithArgs(fs *flag.FlagSet, args []string) (*Config, error) {
 	}
 
 	// Apply flag overrides (if they were set)
-	applyFlagOverrides(cfg, setFlags, listen, grpcAddr, loglevel, refresh, urls, aspaUrls, testMode)
+	applyFlagOverrides(cfg, setFlags, listen, grpcAddr, metricsAddr, loglevel, refresh, urls, aspaUrls, testMode)
 
 	// Final fallback for URLs if still empty
 	if len(cfg.RPKIURLs) == 0 {
@@ -124,6 +127,9 @@ func mergeConfig(cfg *Config, fileCfg Config, setFlags map[string]bool) {
 	}
 	if !setFlags["grpc-listen"] && fileCfg.GRPCAddr != "" {
 		cfg.GRPCAddr = fileCfg.GRPCAddr
+	}
+	if !setFlags["metrics-listen"] && fileCfg.MetricsAddr != "" {
+		cfg.MetricsAddr = fileCfg.MetricsAddr
 	}
 	if !setFlags["loglevel"] && fileCfg.LogLevel != "" {
 		cfg.LogLevel = fileCfg.LogLevel
@@ -142,12 +148,15 @@ func mergeConfig(cfg *Config, fileCfg Config, setFlags map[string]bool) {
 	}
 }
 
-func applyFlagOverrides(cfg *Config, setFlags map[string]bool, listen, grpcAddr, loglevel *string, refresh *uint, urls, aspaUrls urlList, testMode *bool) {
+func applyFlagOverrides(cfg *Config, setFlags map[string]bool, listen, grpcAddr, metricsAddr, loglevel *string, refresh *uint, urls, aspaUrls urlList, testMode *bool) {
 	if setFlags["listen"] {
 		cfg.ListenAddr = *listen
 	}
 	if setFlags["grpc-listen"] {
 		cfg.GRPCAddr = *grpcAddr
+	}
+	if setFlags["metrics-listen"] {
+		cfg.MetricsAddr = *metricsAddr
 	}
 	if setFlags["loglevel"] {
 		cfg.LogLevel = *loglevel

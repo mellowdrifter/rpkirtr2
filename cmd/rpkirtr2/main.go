@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -21,6 +22,14 @@ const (
 )
 
 func main() {
+	for _, arg := range os.Args[1:] {
+		if arg == "-version" || arg == "--version" {
+			ver, commit, goVer := server.BuildInfo()
+			fmt.Printf("rpkirtr2 %s (commit: %s, go: %s)\n", ver, commit, goVer)
+			return
+		}
+	}
+
 	// Load configuration
 	cfg, err := config.Load()
 	if err != nil {
