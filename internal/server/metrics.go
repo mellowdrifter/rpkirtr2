@@ -188,12 +188,12 @@ func newRPKIRTRCollector(srv *Server) *rpkirtrCollector {
 		upstreamUp: prometheus.NewDesc(
 			"rpkirtr_upstream_up",
 			"Whether the last fetch from the configured upstream URL succeeded (1 = ok, 0 = failed).",
-			[]string{"url"}, nil,
+			[]string{"type", "url"}, nil,
 		),
 		upstreamLastFetch: prometheus.NewDesc(
 			"rpkirtr_upstream_last_fetch_timestamp_seconds",
 			"Unix timestamp of the last fetch attempt from the configured upstream URL.",
-			[]string{"url"}, nil,
+			[]string{"type", "url"}, nil,
 		),
 	}
 }
@@ -233,7 +233,7 @@ func (c *rpkirtrCollector) Collect(ch chan<- prometheus.Metric) {
 	ch <- prometheus.MustNewConstMetric(c.lastRefreshTS, prometheus.GaugeValue, lastRefresh)
 
 	c.srv.upstreamsMu.RLock()
-	for url, st := range c.srv.upstreams {
+	for key, st := range c.srv.upstreams {
 		var up float64
 		if st.LastFetchSuccess {
 			up = 1
@@ -242,8 +242,8 @@ func (c *rpkirtrCollector) Collect(ch chan<- prometheus.Metric) {
 		if !st.LastFetchTime.IsZero() {
 			fetchTS = float64(st.LastFetchTime.Unix())
 		}
-		ch <- prometheus.MustNewConstMetric(c.upstreamUp, prometheus.GaugeValue, up, url)
-		ch <- prometheus.MustNewConstMetric(c.upstreamLastFetch, prometheus.GaugeValue, fetchTS, url)
+		ch <- prometheus.MustNewConstMetric(c.upstreamUp, prometheus.GaugeValue, up, key.kind, key.url)
+		ch <- prometheus.MustNewConstMetric(c.upstreamLastFetch, prometheus.GaugeValue, fetchTS, key.kind, key.url)
 	}
 	c.srv.upstreamsMu.RUnlock()
 }

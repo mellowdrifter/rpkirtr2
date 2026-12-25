@@ -196,11 +196,9 @@ func (s *Server) loadASPAs(ctx context.Context) ([]ASPA, error) {
 		aspas, err := s.fetchASPAsFromURL(ctx, url)
 
 		s.upstreamsMu.Lock()
-		stats, ok := s.upstreams[url]
-		if !ok {
-			stats = &UpstreamStatus{}
+		stats := &UpstreamStatus{
+			LastFetchTime: time.Now(),
 		}
-		stats.LastFetchTime = time.Now()
 		if err != nil {
 			stats.LastFetchSuccess = false
 			stats.ErrorMessage = err.Error()
@@ -209,7 +207,7 @@ func (s *Server) loadASPAs(ctx context.Context) ([]ASPA, error) {
 			stats.LastFetchSuccess = true
 			aspaCh <- aspas
 		}
-		s.upstreams[url] = stats
+		s.upstreams[upstreamKey{kind: "aspa", url: url}] = stats
 		s.upstreamsMu.Unlock()
 	}
 

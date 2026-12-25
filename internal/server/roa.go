@@ -295,7 +295,7 @@ func (s *Server) loadROAs(ctx context.Context) ([]ROA, error) {
 			stats.LastFetchSuccess = true
 			roasCh <- roas
 		}
-		s.upstreams[url] = stats
+		s.upstreams[upstreamKey{kind: "roa", url: url}] = stats
 		s.upstreamsMu.Unlock()
 
 		if err == nil {

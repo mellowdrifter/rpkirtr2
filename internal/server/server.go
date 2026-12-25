@@ -41,9 +41,14 @@ type Server struct {
 
 	stateMu     sync.Mutex
 	upstreamsMu sync.RWMutex
-	upstreams   map[string]*UpstreamStatus
+	upstreams   map[upstreamKey]*UpstreamStatus
 
 	cancelBackground context.CancelFunc
+}
+
+type upstreamKey struct {
+	kind string
+	url  string
 }
 
 type UpstreamStatus struct {
@@ -78,7 +83,7 @@ func New(cfg *config.Config, logger *zap.SugaredLogger) *Server {
 				ResponseHeaderTimeout: 30 * time.Second,
 			},
 		},
-		upstreams: make(map[string]*UpstreamStatus),
+		upstreams: make(map[upstreamKey]*UpstreamStatus),
 	}
 }
 

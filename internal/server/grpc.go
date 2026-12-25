@@ -20,9 +20,9 @@ func (g *grpcServer) GetStats(ctx context.Context, req *rpkirtripb.GetStatsReque
 
 	g.srv.upstreamsMu.RLock()
 	upstreams := make([]*rpkirtripb.UpstreamStatus, 0, len(g.srv.upstreams))
-	for url, stats := range g.srv.upstreams {
+	for key, stats := range g.srv.upstreams {
 		upstreams = append(upstreams, &rpkirtripb.UpstreamStatus{
-			Url:              url,
+			Url:              key.url,
 			LastFetchSuccess: stats.LastFetchSuccess,
 			LastFetchTime:    stats.LastFetchTime.Unix(),
 			ErrorMessage:     stats.ErrorMessage,
