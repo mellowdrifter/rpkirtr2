@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -112,5 +113,32 @@ func TestRpkirtrMetricsLastRefreshAdvancesWithoutDiff(t *testing.T) {
 	}
 	if !strings.Contains(string(b), "rpkirtr_last_refresh_timestamp_seconds") {
 		t.Errorf("expected /metrics to contain rpkirtr_last_refresh_timestamp_seconds")
+	}
+}
+
+func TestStopMetricsServerConcurrentWithStart(t *testing.T) {
+	for i := 0; i < 20; i++ {
+		srv := New(&config.Config{MetricsAddr: "127.0.0.1:0"}, logging.New("error"))
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			srv.startMetricsServer()
+		}()
+		go func() {
+			defer wg.Done()
+			_ = srv.Stop(time.Second)
+		}()
+		wg.Wait()
+
+		srv.stateMu.Lock()
+		ms := srv.metricsSrv
+		srv.stateMu.Unlock()
+		if ms != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			_ = ms.shutdown(ctx)
+			cancel()
+			t.Fatalf("iteration %d: metricsSrv remained non-nil after concurrent start/stop", i)
+		}
 	}
 }

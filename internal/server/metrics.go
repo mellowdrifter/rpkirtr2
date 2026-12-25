@@ -128,6 +128,13 @@ func (s *Server) startMetricsServer() {
 		return
 	}
 	s.stateMu.Lock()
+	if s.shuttingDown.Load() {
+		s.stateMu.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = ms.shutdown(ctx)
+		cancel()
+		return
+	}
 	s.metricsSrv = ms
 	s.stateMu.Unlock()
 	s.logger.Infof("Metrics server listening on %s", ms.listener.Addr().String())

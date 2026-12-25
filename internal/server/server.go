@@ -204,15 +204,17 @@ func (s *Server) Stop(timeout time.Duration) error {
 		if s.listener != nil {
 			_ = s.listener.Close()
 		}
+		ms := s.metricsSrv
+		s.metricsSrv = nil
 		s.stateMu.Unlock()
 
 		if s.grpcServer != nil {
 			s.logger.Info("Stopping gRPC server...")
 			s.grpcServer.GracefulStop()
 		}
-		if s.metricsSrv != nil {
+		if ms != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			_ = s.metricsSrv.shutdown(ctx)
+			_ = ms.shutdown(ctx)
 			cancel()
 		}
 
